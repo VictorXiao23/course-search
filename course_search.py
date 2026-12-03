@@ -10,6 +10,9 @@ from pypdf.errors import PdfReadError
 from extract_pdf import extract_pages
 
 
+DEFAULT_DB = Path("course_search.db")
+
+
 def initialize_index(db: sqlite3.Connection) -> None:
     db.executescript("""
         CREATE TABLE IF NOT EXISTS documents (
@@ -75,7 +78,7 @@ def search(db: sqlite3.Connection, query: str) -> list[tuple[str, int, str]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Index and search local PDFs.")
-    parser.add_argument("--db", type=Path, default=Path("course_search.db"), help="SQLite database path")
+    parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="SQLite database path")
     commands = parser.add_subparsers(dest="command", required=True)
 
     index_command = commands.add_parser("index", help="add a PDF to the index")

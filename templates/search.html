@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Course Search</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: system-ui, sans-serif;
+            color: #172e36;
+            background: #f3f7f6;
+        }
+
+        body { margin: 0; }
+        main { width: min(42rem, calc(100% - 2rem)); margin: clamp(3rem, 13vh, 9rem) auto; }
+        h1 { margin: 0 0 2rem; font-size: clamp(2.5rem, 7vw, 4rem); letter-spacing: -0.055em; }
+        label { display: block; margin-bottom: 0.6rem; font-weight: 650; }
+        .search-row { display: flex; gap: 0.65rem; }
+
+        input, button {
+            font: inherit;
+            border-radius: 0.6rem;
+            padding: 0.8rem 1rem;
+        }
+
+        input { flex: 1; min-width: 0; border: 1px solid #839c9d; color: inherit; background: white; }
+        input::placeholder { color: #53676e; }
+        button { border: 1px solid transparent; background: #155d59; color: white; font-weight: 650; cursor: pointer; }
+        button:hover { background: #104b48; }
+        :focus-visible { outline: 3px solid #147e75; outline-offset: 3px; }
+
+        .feedback, section { margin-top: 2rem; }
+        .feedback { color: #38535b; line-height: 1.6; }
+        h2 { margin: 0 0 0.75rem; font-size: 1.125rem; }
+        ul { list-style: none; padding: 0; margin: 0; }
+
+        li {
+            padding: 1.15rem;
+            margin-bottom: 0.75rem;
+            border: 1px solid #c8d9d6;
+            border-radius: 0.75rem;
+            background: white;
+        }
+
+        .result-heading { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline; }
+        h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+        .page { font-size: 0.875rem; font-weight: 650; color: #155d59; }
+        li p { color: #38535b; line-height: 1.55; margin: 0.55rem 0 0; overflow-wrap: anywhere; }
+        code { overflow-wrap: anywhere; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Course Search</h1>
+        <form action="{{ url_for('home') }}" method="get" role="search">
+            <label for="q">Search indexed PDFs</label>
+            <div class="search-row">
+                <input id="q" type="search" name="q" value="{{ query or '' }}" placeholder="Try shadow price" required>
+                <button type="submit">Search</button>
+            </div>
+        </form>
+
+        {% if error %}
+            <p class="feedback">{{ error }}</p>
+        {% elif not index_exists %}
+            <p class="feedback">Index a PDF from the terminal to start searching. Run <code>python course_search.py index path/to/file.pdf</code> from the same directory as the web app.</p>
+        {% elif results %}
+            <section aria-labelledby="results-heading">
+                <h2 id="results-heading">Results</h2>
+                <ul>
+                    {% for filename, page_number, snippet in results %}
+                    <li>
+                        <div class="result-heading">
+                            <h3>{{ filename }}</h3>
+                            <span class="page">Page {{ page_number }}</span>
+                        </div>
+                        <p>{{ snippet }}</p>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% elif query is not none %}
+            <p class="feedback">No results found.</p>
+        {% endif %}
+    </main>
+</body>
+</html>

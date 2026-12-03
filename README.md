@@ -1,6 +1,6 @@
 # Course Search
 
-Course Search extracts and searches text from local PDFs in the terminal.
+Course Search extracts text from local PDFs and searches it from your terminal or browser.
 
 ## Milestone 1 · Extract text from one PDF page
 
@@ -34,3 +34,17 @@ The index lives in `course_search.db` in the current directory. To use a separat
 `index` hashes the PDF bytes, so the same file under a different name still counts as a duplicate. It opens the PDF once to extract every page and writes the filename, hash, and page rows in one transaction. Blank pages still count toward the PDF's physical page numbers. A PDF with no extractable text gets an OCR message.
 
 `search` requires all query terms on the same page and returns up to three matches. SQLite FTS5 ranks them using BM25, which weighs term frequency, term rarity, and page length. FTS5 also chooses a snippet around the matches. [SQLite FTS5 reference](https://www.sqlite.org/fts5.html)
+
+## Milestone 3 · Search in the browser
+
+Run these commands from the repository root.
+
+```sh
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python course_search.py index examples/ugba104-sample.pdf
+.venv/bin/python -m flask --app web_app run --port 8000
+```
+
+Open [Course Search](http://127.0.0.1:8000/) and search for `shadow price`. You should see `ugba104-sample.pdf`, page 3, and a snippet. Press Ctrl+C in the terminal to stop the server.
+
+Flask passes the query to the existing `search()` function and renders the results as HTML. The browser page opens the same SQLite index as the CLI in read-only mode. Add PDFs with the `index` command.
