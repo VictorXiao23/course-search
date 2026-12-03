@@ -18,7 +18,7 @@
         label { display: block; margin-bottom: 0.6rem; font-weight: 650; }
         .search-row { display: flex; gap: 0.65rem; }
 
-        input, button {
+        input, button, select {
             font: inherit;
             border-radius: 0.6rem;
             padding: 0.8rem 1rem;
@@ -28,12 +28,28 @@
         input::placeholder { color: #53676e; }
         button { border: 1px solid transparent; background: #155d59; color: white; font-weight: 650; cursor: pointer; }
         button:hover { background: #104b48; }
+        button:disabled { opacity: 0.55; cursor: default; }
         :focus-visible { outline: 3px solid #147e75; outline-offset: 3px; }
         .upload { padding-top: 1.5rem; border-top: 1px solid #c8d9d6; }
         .upload form { display: grid; gap: 1rem; }
         .upload input { display: block; width: 100%; box-sizing: border-box; }
         .upload button { justify-self: start; }
+        .upload select {
+            appearance: none;
+            width: 100%;
+            box-sizing: border-box;
+            padding-right: 2.75rem;
+            border: 1px solid #839c9d;
+            color: inherit;
+            background: linear-gradient(45deg, transparent 50%, #38535b 50%) right 1.35rem center / 0.4rem 0.4rem no-repeat,
+                        linear-gradient(135deg, #38535b 50%, transparent 50%) right 0.95rem center / 0.4rem 0.4rem no-repeat white;
+        }
+        .new-course { margin-top: 0.75rem; }
         .form-help { margin: 0.45rem 0 0; font-size: 0.875rem; color: #38535b; }
+        .form-help:empty { margin: 0; }
+        .drop-zone { padding: 0.85rem; border: 1px dashed #839c9d; border-radius: 0.75rem; }
+        .drop-zone.is-dragging { border-color: #155d59; background: #dcefeb; }
+        .drop-instruction { margin: 0 0 0.65rem; color: #38535b; }
 
         .feedback, section { margin-top: 2rem; }
         .feedback { color: #38535b; line-height: 1.6; }
@@ -52,6 +68,7 @@
         h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
         .location { font-size: 0.875rem; font-weight: 650; color: #155d59; }
         li p { color: #38535b; line-height: 1.55; margin: 0.55rem 0 0; overflow-wrap: anywhere; }
+        .source-link { display: inline-block; margin-top: 0.7rem; color: #155d59; font-weight: 650; }
     </style>
 </head>
 <body>
@@ -78,6 +95,18 @@
                             <span class="location">{{ result.location }}{% if result.course %} · {{ result.course }}{% endif %}</span>
                         </div>
                         <p>{{ result.snippet }}</p>
+                        {% if result.has_original %}
+                            {% set source = url_for('original_file', document_id=result.document_id) %}
+                            {% if result.extension == '.pdf' %}
+                                <a class="source-link" href="{{ source }}#page={{ result.number }}" target="_blank" rel="noopener">Open original PDF</a>
+                            {% elif result.extension in ('.docx', '.pptx') %}
+                                <a class="source-link" href="{{ source }}">Download original</a>
+                            {% else %}
+                                <a class="source-link" href="{{ source }}" target="_blank" rel="noopener">Open original</a>
+                            {% endif %}
+                        {% else %}
+                            <p class="form-help">Original file unavailable.</p>
+                        {% endif %}
                     </li>
                     {% endfor %}
                 </ul>
@@ -88,20 +117,125 @@
 
         <section class="upload" aria-labelledby="upload-heading">
             <h2 id="upload-heading">Upload a file</h2>
+            <form id="add-course-form" action="{{ url_for('add_course') }}" method="post"></form>
             <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
                 <div>
                     <label for="course">Course</label>
-                    <input id="course" name="course" value="{{ course }}" required maxlength="80">
+                    <select id="course" name="course" required>
+                        {% for name in courses %}
+                            <option value="{{ name }}"{% if name == course %} selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                        <option id="new-course-option" value="">Add a new course…</option>
+                    </select>
+                    <div id="new-course" class="new-course" hidden>
+                        <label for="course-name">New course name</label>
+                        <div class="search-row">
+                            <input id="course-name" name="name" form="add-course-form" required maxlength="80">
+                            <button id="add-course-button" type="submit" form="add-course-form">Add course</button>
+                        </div>
+                    </div>
+                    <p id="course-status" class="form-help" role="status"></p>
                 </div>
                 <div>
                     <label for="file">File</label>
-                    <input id="file" name="file" type="file" accept="{{ file_types }}" aria-describedby="file-types" required>
-                    <p id="file-types" class="form-help">{{ file_types }} · Up to 25 MiB</p>
+                    <div id="drop-zone" class="drop-zone">
+                        <p class="drop-instruction">Drop one file here or use the file picker.</p>
+                        <input id="file" name="file" type="file" accept="{{ file_types }}" aria-describedby="file-types" required>
+                        <p id="file-types" class="form-help">{{ file_types }} · Up to 25 MiB</p>
+                        <p id="drop-status" class="form-help" role="status"></p>
+                    </div>
                 </div>
-                <button type="submit">Upload and index</button>
+                <button id="upload-button" type="submit">Upload and index</button>
             </form>
             {% if upload_message %}<p class="feedback" role="status">{{ upload_message }}</p>{% endif %}
         </section>
     </main>
+    <script>
+        const courseSelect = document.getElementById("course");
+        const courseForm = document.getElementById("add-course-form");
+        const newCourse = document.getElementById("new-course");
+        const courseName = document.getElementById("course-name");
+        const addCourseButton = document.getElementById("add-course-button");
+        const courseStatus = document.getElementById("course-status");
+        const uploadButton = document.getElementById("upload-button");
+
+        function updateCoursePicker() {
+            const addingCourse = courseSelect.value === "";
+            newCourse.hidden = !addingCourse;
+            uploadButton.disabled = addingCourse;
+        }
+
+        courseSelect.addEventListener("change", () => {
+            updateCoursePicker();
+            courseStatus.textContent = "";
+            if (!newCourse.hidden) courseName.focus();
+        });
+
+        courseForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            addCourseButton.disabled = true;
+            courseStatus.textContent = "";
+            try {
+                const response = await fetch(courseForm.action, {
+                    method: "POST",
+                    body: new FormData(courseForm),
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    courseStatus.textContent = result.error;
+                    return;
+                }
+
+                if (!Array.from(courseSelect.options).some((option) => option.value === result.course)) {
+                    document.getElementById("new-course-option").before(new Option(result.course, result.course));
+                }
+                if (courseSelect.value === "") {
+                    courseSelect.value = result.course;
+                    updateCoursePicker();
+                    courseSelect.focus();
+                }
+                courseForm.reset();
+                courseStatus.textContent = `${result.course} is available in the course list.`;
+            } catch {
+                courseStatus.textContent = "Could not save the course. Try again.";
+            } finally {
+                addCourseButton.disabled = false;
+            }
+        });
+
+        const dropZone = document.getElementById("drop-zone");
+        const fileInput = document.getElementById("file");
+        const dropStatus = document.getElementById("drop-status");
+
+        dropZone.addEventListener("dragover", (event) => {
+            if (!event.dataTransfer.types.includes("Files")) return;
+            event.preventDefault();
+            dropZone.classList.add("is-dragging");
+        });
+
+        dropZone.addEventListener("dragleave", (event) => {
+            if (!dropZone.contains(event.relatedTarget)) {
+                dropZone.classList.remove("is-dragging");
+            }
+        });
+
+        dropZone.addEventListener("drop", (event) => {
+            event.preventDefault();
+            dropZone.classList.remove("is-dragging");
+            const files = event.dataTransfer.files;
+            if (files.length !== 1) {
+                fileInput.value = "";
+                dropStatus.textContent = "Drop one file at a time.";
+                return;
+            }
+
+            fileInput.files = files;
+            dropStatus.textContent = "";
+        });
+
+        fileInput.addEventListener("change", () => {
+            dropStatus.textContent = "";
+        });
+    </script>
 </body>
 </html>

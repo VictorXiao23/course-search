@@ -51,7 +51,7 @@ Flask passes the query to the existing `search()` function and renders the resul
 
 ### Upload course materials
 
-Open the browser page, enter a course such as `UGBA 104`, and choose a file under **Upload a file**. Search for a word from the file once the page confirms the upload. Each result shows the filename, its location, and the course if one was assigned.
+Open the browser page and choose a course such as `UGBA 104` from the dropdown. Choose **Add a new course…** to save and select a course before uploading. Drop a file into the upload area or use the file picker, then click **Upload and index**. Each search result shows the filename, its location, and the course if one was assigned. Search currently spans all courses.
 
 | Format | Search location |
 | --- | --- |
@@ -62,4 +62,8 @@ Open the browser page, enter a course such as `UGBA 104`, and choose a file unde
 
 For a text demo, save `Allowable increase measures how far a coefficient can rise.` in a file named `optimization.txt`, upload it, and search `coefficient`. The result should point to line 1. Upload the same file to the same course again to see the duplicate message. The terminal `index` command accepts the same formats and an optional `--course "UGBA 104"` argument.
 
-The original file and its search rows are stored together in SQLite. Duplicate detection uses the file's bytes and normalized course name. PDFs indexed by older versions remain searchable as unassigned entries. They can be uploaded to a course to save the original in the database.
+### Open a search result
+
+Click **Open original PDF** to open a PDF at the matching page in your browser. Text and Markdown open as plain text. PowerPoint and Word documents download with their original filename so you can open them in their respective apps.
+
+The original file and its search rows are stored together in SQLite. Duplicate detection uses the file's bytes and normalized course name. PDFs indexed before original files were saved remain searchable. If a result says **Original file unavailable**, run `course_search.py index` on the same PDF without `--course` to attach the bytes to that unassigned result. The existing page rows stay in place.

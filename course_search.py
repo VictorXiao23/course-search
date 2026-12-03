@@ -14,9 +14,16 @@ DEFAULT_DB = Path("course_search.db")
 
 class SearchResult(NamedTuple):
     filename: str
-    location: str
-    snippet: str
+    extension: str
     course: str
+    number: int
+    snippet: str
+    document_id: int
+    has_original: bool
+
+    @property
+    def location(self) -> str:
+        return f"{LOCATION_NAMES[self.extension]} {self.number}"
 
 
 def initialize_index(db: sqlite3.Connection) -> None:
@@ -45,6 +52,7 @@ def initialize_index(db: sqlite3.Connection) -> None:
                 page_number UNINDEXED
             )
         """)
+        db.execute("CREATE TABLE IF NOT EXISTS courses (name TEXT PRIMARY KEY NOT NULL)")
         if legacy_index:
             db.execute("""
                 INSERT INTO documents (id, filename, sha256, course, extension)
@@ -64,7 +72,19 @@ def index_document(db: sqlite3.Connection, filename: str, contents: bytes, cours
         raise ValueError("Choose a .pdf, .txt, .md, .pptx, or .docx file.")
     course = normalize_course(course)
     digest = hashlib.sha256(contents).hexdigest()
-    if db.execute("SELECT 1 FROM documents WHERE course = ? AND sha256 = ?", (course, digest)).fetchone():
+    existing = db.execute(
+        "SELECT id, original IS NOT NULL FROM documents WHERE course = ? AND sha256 = ?",
+        (course, digest),
+    ).fetchone()
+    if existing is not None:
+        document_id, has_original = existing
+        if not has_original:
+            # Older indexes stored the hash and page text without the original bytes.
+            with db:
+                db.execute(
+                    "UPDATE documents SET original = ? WHERE id = ? AND original IS NULL",
+                    (contents, document_id),
+                )
         return None
 
     sections = extract_sections(extension, contents)
@@ -101,7 +121,8 @@ def search(db: sqlite3.Connection, query: str) -> list[SearchResult]:
     rows = db.execute(
         """
         SELECT documents.filename, documents.extension, documents.course, pages_fts.page_number,
-               snippet(pages_fts, 0, '', '', ' … ', 20)
+               snippet(pages_fts, 0, '', '', ' … ', 20), documents.id,
+               documents.original IS NOT NULL
         FROM pages_fts
         JOIN documents ON documents.id = pages_fts.document_id
         WHERE pages_fts MATCH ?
@@ -111,8 +132,8 @@ def search(db: sqlite3.Connection, query: str) -> list[SearchResult]:
         (match_query,),
     )
     return [
-        SearchResult(filename, f"{LOCATION_NAMES[extension]} {number}", snippet, course)
-        for filename, extension, course, number, snippet in rows
+        SearchResult(filename, extension, course, number, snippet, document_id, bool(has_original))
+        for filename, extension, course, number, snippet, document_id, has_original in rows
     ]
 
 
