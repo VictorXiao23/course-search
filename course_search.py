@@ -112,11 +112,12 @@ def index_document(db: sqlite3.Connection, filename: str, contents: bytes, cours
     return len(sections)
 
 
-def search(db: sqlite3.Connection, query: str) -> list[SearchResult]:
+def search(db: sqlite3.Connection, query: str, course: str = "") -> list[SearchResult]:
     terms = re.findall(r"[^\W_]+", query)
     if not terms:
         raise ValueError("Enter at least one letter or number to search.")
     match_query = " AND ".join(f'"{term}"' for term in terms)
+    course = normalize_course(course)
 
     rows = db.execute(
         """
@@ -126,10 +127,11 @@ def search(db: sqlite3.Connection, query: str) -> list[SearchResult]:
         FROM pages_fts
         JOIN documents ON documents.id = pages_fts.document_id
         WHERE pages_fts MATCH ?
+          AND (? = '' OR documents.course = ?)
         ORDER BY bm25(pages_fts), documents.id, pages_fts.page_number
         LIMIT 3
         """,
-        (match_query,),
+        (match_query, course, course),
     )
     return [
         SearchResult(filename, extension, course, number, snippet, document_id, bool(has_original))

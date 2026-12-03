@@ -17,6 +17,18 @@
         h1 { margin: 0 0 2rem; font-size: clamp(2.5rem, 7vw, 4rem); letter-spacing: -0.055em; }
         label { display: block; margin-bottom: 0.6rem; font-weight: 650; }
         .search-row { display: flex; gap: 0.65rem; }
+        .search-fields {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(10rem, 13rem) auto;
+            gap: 0.65rem;
+            align-items: end;
+        }
+        .search-fields input { width: 100%; box-sizing: border-box; }
+
+        @media (max-width: 36rem) {
+            .search-fields { grid-template-columns: minmax(0, 1fr) auto; }
+            .search-query { grid-column: 1 / -1; }
+        }
 
         input, button, select {
             font: inherit;
@@ -34,7 +46,7 @@
         .upload form { display: grid; gap: 1rem; }
         .upload input { display: block; width: 100%; box-sizing: border-box; }
         .upload button { justify-self: start; }
-        .upload select {
+        select {
             appearance: none;
             width: 100%;
             box-sizing: border-box;
@@ -75,9 +87,23 @@
     <main>
         <h1>Course Search</h1>
         <form action="{{ url_for('home') }}" method="get" role="search">
-            <label for="q">Search course materials</label>
-            <div class="search-row">
-                <input id="q" type="search" name="q" value="{{ query or '' }}" placeholder="Try shadow price" required>
+            <div class="search-fields">
+                <div class="search-query">
+                    <label for="q">Search course materials</label>
+                    <input id="q" type="search" name="q" value="{{ query or '' }}" placeholder="Try shadow price" required>
+                </div>
+                <div>
+                    <label for="search-course">Search in</label>
+                    <select id="search-course" name="course">
+                        <option value="">All courses</option>
+                        {% for name in courses %}
+                            <option value="{{ name }}"{% if name == search_course %} selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                        {% if search_course and search_course not in courses %}
+                            <option value="{{ search_course }}" selected>{{ search_course }}</option>
+                        {% endif %}
+                    </select>
+                </div>
                 <button type="submit">Search</button>
             </div>
         </form>
@@ -151,6 +177,7 @@
         </section>
     </main>
     <script>
+        const searchCourseSelect = document.getElementById("search-course");
         const courseSelect = document.getElementById("course");
         const courseForm = document.getElementById("add-course-form");
         const newCourse = document.getElementById("new-course");
@@ -163,6 +190,12 @@
             const addingCourse = courseSelect.value === "";
             newCourse.hidden = !addingCourse;
             uploadButton.disabled = addingCourse;
+        }
+
+        function addCourseOption(picker, name, before = null) {
+            if (!Array.from(picker.options).some((option) => option.value === name)) {
+                picker.add(new Option(name, name), before);
+            }
         }
 
         courseSelect.addEventListener("change", () => {
@@ -186,9 +219,8 @@
                     return;
                 }
 
-                if (!Array.from(courseSelect.options).some((option) => option.value === result.course)) {
-                    document.getElementById("new-course-option").before(new Option(result.course, result.course));
-                }
+                addCourseOption(courseSelect, result.course, document.getElementById("new-course-option"));
+                addCourseOption(searchCourseSelect, result.course);
                 if (courseSelect.value === "") {
                     courseSelect.value = result.course;
                     updateCoursePicker();

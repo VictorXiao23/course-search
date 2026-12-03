@@ -30,6 +30,7 @@ def create_app(database_path: str | Path = DEFAULT_DB) -> Flask:
 
     def page(status=200, **context):
         context.setdefault("course", DEFAULT_COURSE)
+        context.setdefault("search_course", "")
         try:
             with closing(sqlite3.connect(read_only_database, uri=True)) as db:
                 rows = db.execute("""
@@ -51,18 +52,20 @@ def create_app(database_path: str | Path = DEFAULT_DB) -> Flask:
     @app.get("/")
     def home():
         query = request.args.get("q")
+        course = normalize_course(request.args.get("course", ""))
+        form = {"query": query, "search_course": course}
         if query is None:
-            return page()
+            return page(**form)
 
         try:
             with closing(sqlite3.connect(read_only_database, uri=True)) as db:
-                results = search(db, query)
+                results = search(db, query, course)
         except ValueError as error:
-            return page(400, query=query, error=str(error))
+            return page(400, error=str(error), **form)
         except sqlite3.Error:
             app.logger.exception("Could not read the search index")
-            return page(503, query=query, error="Could not read the search index. Try again.")
-        return page(query=query, results=results)
+            return page(503, error="Could not read the search index. Try again.", **form)
+        return page(results=results, **form)
 
     @app.get("/files/<int:document_id>")
     def original_file(document_id):
