@@ -1,6 +1,6 @@
 # Course Search
 
-Course Search extracts text from local PDFs and searches it from your terminal or browser.
+Course Search indexes local course materials and searches them from your terminal or browser.
 
 ## Milestone 1 · Extract text from one PDF page
 
@@ -47,4 +47,19 @@ Run these commands from the repository root.
 
 Open [Course Search](http://127.0.0.1:8000/) and search for `shadow price`. You should see `ugba104-sample.pdf`, page 3, and a snippet. Press Ctrl+C in the terminal to stop the server.
 
-Flask passes the query to the existing `search()` function and renders the results as HTML. The browser page opens the same SQLite index as the CLI in read-only mode. Add PDFs with the `index` command.
+Flask passes the query to the existing `search()` function and renders the results as HTML. Searches open the same SQLite index as the CLI in read-only mode.
+
+### Upload course materials
+
+Open the browser page, enter a course such as `UGBA 104`, and choose a file under **Upload a file**. Search for a word from the file once the page confirms the upload. Each result shows the filename, its location, and the course if one was assigned.
+
+| Format | Search location |
+| --- | --- |
+| PDF (`.pdf`) | Page |
+| UTF-8 notes (`.txt`, `.md`) | Line |
+| PowerPoint (`.pptx`) | Slide text and tables |
+| Word (`.docx`) | Body paragraph, including headings |
+
+For a text demo, save `Allowable increase measures how far a coefficient can rise.` in a file named `optimization.txt`, upload it, and search `coefficient`. The result should point to line 1. Upload the same file to the same course again to see the duplicate message. The terminal `index` command accepts the same formats and an optional `--course "UGBA 104"` argument.
+
+The original file and its search rows are stored together in SQLite. Duplicate detection uses the file's bytes and normalized course name. PDFs indexed by older versions remain searchable as unassigned entries. They can be uploaded to a course to save the original in the database.

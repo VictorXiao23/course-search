@@ -29,6 +29,11 @@
         button { border: 1px solid transparent; background: #155d59; color: white; font-weight: 650; cursor: pointer; }
         button:hover { background: #104b48; }
         :focus-visible { outline: 3px solid #147e75; outline-offset: 3px; }
+        .upload { padding-top: 1.5rem; border-top: 1px solid #c8d9d6; }
+        .upload form { display: grid; gap: 1rem; }
+        .upload input { display: block; width: 100%; box-sizing: border-box; }
+        .upload button { justify-self: start; }
+        .form-help { margin: 0.45rem 0 0; font-size: 0.875rem; color: #38535b; }
 
         .feedback, section { margin-top: 2rem; }
         .feedback { color: #38535b; line-height: 1.6; }
@@ -45,16 +50,15 @@
 
         .result-heading { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline; }
         h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
-        .page { font-size: 0.875rem; font-weight: 650; color: #155d59; }
+        .location { font-size: 0.875rem; font-weight: 650; color: #155d59; }
         li p { color: #38535b; line-height: 1.55; margin: 0.55rem 0 0; overflow-wrap: anywhere; }
-        code { overflow-wrap: anywhere; }
     </style>
 </head>
 <body>
     <main>
         <h1>Course Search</h1>
         <form action="{{ url_for('home') }}" method="get" role="search">
-            <label for="q">Search indexed PDFs</label>
+            <label for="q">Search course materials</label>
             <div class="search-row">
                 <input id="q" type="search" name="q" value="{{ query or '' }}" placeholder="Try shadow price" required>
                 <button type="submit">Search</button>
@@ -63,26 +67,41 @@
 
         {% if error %}
             <p class="feedback">{{ error }}</p>
-        {% elif not index_exists %}
-            <p class="feedback">Index a PDF from the terminal to start searching. Run <code>python course_search.py index path/to/file.pdf</code> from the same directory as the web app.</p>
         {% elif results %}
             <section aria-labelledby="results-heading">
                 <h2 id="results-heading">Results</h2>
                 <ul>
-                    {% for filename, page_number, snippet in results %}
+                    {% for result in results %}
                     <li>
                         <div class="result-heading">
-                            <h3>{{ filename }}</h3>
-                            <span class="page">Page {{ page_number }}</span>
+                            <h3>{{ result.filename }}</h3>
+                            <span class="location">{{ result.location }}{% if result.course %} · {{ result.course }}{% endif %}</span>
                         </div>
-                        <p>{{ snippet }}</p>
+                        <p>{{ result.snippet }}</p>
                     </li>
                     {% endfor %}
                 </ul>
             </section>
-        {% elif query is not none %}
+        {% elif query is defined and query is not none %}
             <p class="feedback">No results found.</p>
         {% endif %}
+
+        <section class="upload" aria-labelledby="upload-heading">
+            <h2 id="upload-heading">Upload a file</h2>
+            <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
+                <div>
+                    <label for="course">Course</label>
+                    <input id="course" name="course" value="{{ course }}" required maxlength="80">
+                </div>
+                <div>
+                    <label for="file">File</label>
+                    <input id="file" name="file" type="file" accept="{{ file_types }}" aria-describedby="file-types" required>
+                    <p id="file-types" class="form-help">{{ file_types }} · Up to 25 MiB</p>
+                </div>
+                <button type="submit">Upload and index</button>
+            </form>
+            {% if upload_message %}<p class="feedback" role="status">{{ upload_message }}</p>{% endif %}
+        </section>
     </main>
 </body>
 </html>
