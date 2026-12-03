@@ -1,6 +1,6 @@
 # Course Search
 
-Course Search starts with a terminal command for reading a single page of a local PDF.
+Course Search extracts and searches text from local PDFs in the terminal.
 
 ## Milestone 1 · Extract text from one PDF page
 
@@ -15,3 +15,22 @@ python3 -m venv .venv
 The output starts with `Page 3 - Shadow price and allowable increase`. Open the sample in a PDF viewer and go to page 3 to compare it with the terminal output. Page 2 is intentionally blank so you can check that a blank page still counts toward the page number.
 
 `extract_page()` opens the file with `PdfReader`, checks the requested number against the document's page count, and subtracts one to get Python's list index. `extract_text()` reads that page's selectable text. The CLI prints the result and reports an error if the page has no extractable text.
+
+## Milestone 2 · Search from the terminal
+
+After installing the dependencies above, run these commands from the repository root.
+
+```sh
+.venv/bin/python course_search.py index examples/ugba104-sample.pdf
+.venv/bin/python course_search.py search "shadow price"
+.venv/bin/python course_search.py index examples/ugba104-sample.pdf
+.venv/bin/python course_search.py search "shadow price"
+```
+
+Both searches should show one result for `ugba104-sample.pdf` on page 3. The second `index` should report that the PDF is already indexed. You can use the page number with the Milestone 1 command to print the full page.
+
+The index lives in `course_search.db` in the current directory. To use a separate database, put `--db PATH` before the subcommand. Your Python installation needs SQLite with FTS5 enabled.
+
+`index` hashes the PDF bytes, so the same file under a different name still counts as a duplicate. It opens the PDF once to extract every page and writes the filename, hash, and page rows in one transaction. Blank pages still count toward the PDF's physical page numbers. A PDF with no extractable text gets an OCR message.
+
+`search` requires all query terms on the same page and returns up to three matches. SQLite FTS5 ranks them using BM25, which weighs term frequency, term rarity, and page length. FTS5 also chooses a snippet around the matches. [SQLite FTS5 reference](https://www.sqlite.org/fts5.html)

@@ -1,8 +1,17 @@
 import argparse
+from io import BytesIO
 from pathlib import Path
+from typing import BinaryIO
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
+
+
+def read_pdf(pdf_file: BinaryIO) -> PdfReader:
+    reader = PdfReader(pdf_file)
+    if reader.is_encrypted:
+        raise ValueError("Open an unencrypted copy of the PDF.")
+    return reader
 
 
 def extract_page(pdf_path: Path, page_number: int) -> str:
@@ -11,9 +20,7 @@ def extract_page(pdf_path: Path, page_number: int) -> str:
         raise ValueError("Page numbers start at 1.")
 
     with pdf_path.open("rb") as pdf_file:
-        reader = PdfReader(pdf_file)
-        if reader.is_encrypted:
-            raise ValueError("Open an unencrypted copy of the PDF.")
+        reader = read_pdf(pdf_file)
 
         page_count = len(reader.pages)
         if page_number > page_count:
@@ -24,6 +31,13 @@ def extract_page(pdf_path: Path, page_number: int) -> str:
     if not text.strip():
         raise ValueError(f"Page {page_number} has no extractable text. It may need OCR.")
     return text
+
+
+def extract_pages(pdf_bytes: bytes) -> list[tuple[int, str]]:
+    """Read every page in order, keeping physical page numbers and blank pages."""
+    with BytesIO(pdf_bytes) as pdf_file:
+        reader = read_pdf(pdf_file)
+        return [(number, page.extract_text()) for number, page in enumerate(reader.pages, 1)]
 
 
 def main() -> None:
